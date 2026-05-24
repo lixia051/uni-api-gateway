@@ -85,6 +85,10 @@ export function proxyRouter(db) {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${backendKeyRow.backend_key}`,
       };
+      if (route.platform === 'gemini') {
+        headers['Authorization'] = `Bearer ${process.env.GEMINI_ADMIN_TOKEN || ''}`;
+        headers['X-Owner-Key'] = backendKeyRow.backend_key;
+      }
 
       const body = { ...req.body, model: route.model };
 
