@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Uni API Gateway</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1729; color: #e2e8f0; min-height: 100vh; }
+    .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+    h1 { text-align: center; margin: 30px 0; font-size: 1.8em; }
+    h1 span { color: #60a5fa; }
+    .card { background: #1e293b; border-radius: 12px; padding: 24px; margin-bottom: 20px; border: 1px solid #334155; }
+    .card h2 { margin-bottom: 16px; font-size: 1.2em; color: #94a3b8; }
+    input, select, textarea { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; font-size: 14px; margin-bottom: 12px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #60a5fa; }
+    textarea { min-height: 80px; resize: vertical; }
+    button { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+    .hidden { display: none; }
+    .api-key-box { background: #0f172a; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 13px; word-break: break-all; border: 1px solid #334155; margin: 10px 0; }
+    .info-text { color: #64748b; font-size: 13px; margin-bottom: 12px; }
+    .cred-list { list-style: none; }
+    .cred-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #0f172a; border-radius: 8px; margin-bottom: 8px; border: 1px solid #334155; }
+    .cred-item .platform { font-weight: 600; color: #60a5fa; }
+    .cred-item .status { font-size: 12px; padding: 2px 8px; border-radius: 4px; }
+    .status-active { background: #065f46; color: #6ee7b7; }
+    .status-expired { background: #7f1d1d; color: #fca5a5; }
+    .status-error { background: #78350f; color: #fcd34d; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab { padding: 10px 16px; border-radius: 8px; cursor: pointer; background: #1e293b; border: 1px solid #334155; font-size: 14px; }
+    .tab.active { background: #3b82f6; border-color: #3b82f6; color: white; }
+    .form-row { display: flex; gap: 12px; }
+    .form-row > * { flex: 1; }
+    .error { color: #f87171; font-size: 13px; margin-bottom: 8px; }
+    .success { color: #6ee7b7; font-size: 13px; margin-bottom: 8px; }
+    .endpoint-info { background: #0f172a; padding: 16px; border-radius: 8px; border: 1px solid #334155; }
+    .endpoint-info code { color: #a78bfa; }
+    .model-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 12px; }
+    .model-tag { background: #0f172a; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-family: monospace; border: 1px solid #334155; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔗 <span>Uni API</span> Gateway</h1>
+
+    <!-- Auth Section -->
+    <div id="auth-section">
+      <div class="card">
+        <h2>登录 / 注册</h2>
+        <div id="auth-error" class="error hidden"></div>
+        <input type="text" id="auth-username" placeholder="用户名">
+        <input type="password" id="auth-password" placeholder="密码 (至少6位)">
+        <div style="display:flex;gap:12px;">
+          <button class="btn-primary" onclick="login()">登录</button>
+          <button class="btn-primary" onclick="register()" style="background:#10b981;">注册</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Section -->
+    <div id="main-section" class="hidden">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('dashboard')">概览</div>
+        <div class="tab" onclick="switchTab('credentials')">凭证管理</div>
+        <div class="tab" onclick="switchTab('add')">添加凭证</div>
+      </div>
+
+      <!-- Dashboard -->
+      <div id="tab-dashboard">
+        <div class="card">
+          <h2>你的 API Key</h2>
+          <div class="api-key-box" id="user-api-key"></div>
+          <p class="info-text">使用此 Key 作为 Bearer Token 调用所有模型</p>
+        </div>
+        <div class="card">
+          <h2>接入信息</h2>
+          <div class="endpoint-info">
+            <p><strong>Base URL:</strong> <code id="base-url"></code></p>
+            <p style="margin-top:8px;"><strong>可用模型:</strong></p>
+            <div class="model-grid" id="model-list"></div>
+          </div>
+        </div>
+        <div style="text-align:right;margin-top:12px;">
+          <button class="btn-danger btn-sm" onclick="logout()">退出登录</button>
+        </div>
+      </div>
+
+      <!-- Credentials List -->
+      <div id="tab-credentials" class="hidden">
+        <div class="card">
+          <h2>我的凭证</h2>
+          <ul class="cred-list" id="cred-list"></ul>
+          <p class="info-text" id="no-creds">暂无凭证，请先添加</p>
+        </div>
+      </div>
+
+      <!-- Add Credential -->
+      <div id="tab-add" class="hidden">
+        <div class="card">
+          <h2>添加凭证</h2>
+          <div id="add-error" class="error hidden"></div>
+          <div id="add-success" class="success hidden"></div>
+          <select id="platform-select" onchange="renderFields()">
+            <option value="">选择平台...</option>
+          </select>
+          <div id="cred-fields"></div>
+          <input type="text" id="cred-label" placeholder="备注 (可选)">
+          <button class="btn-primary" onclick="addCredential()">添加</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+    let token = localStorage.getItem('uni_token');
+    let platforms = {};
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...opts.headers };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(`${API}${path}`, { ...opts, headers });
+      return res;
+    }
+
+    async function login() {
+      const username = document.getElementById('auth-username').value;
+      const password = document.getElementById('auth-password').value;
+      const res = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
+      const data = await res.json();
+      if (!res.ok) return showError('auth-error', data.error);
+      token = data.token;
+      localStorage.setItem('uni_token', token);
+      showMain();
+    }
+
+    async function register() {
+      const username = document.getElementById('auth-username').value;
+      const password = document.getElementById('auth-password').value;
+      const res = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ username, password }) });
+      const data = await res.json();
+      if (!res.ok) return showError('auth-error', data.error);
+      token = data.token;
+      localStorage.setItem('uni_token', token);
+      showMain();
+    }
+
+    function logout() {
+      token = null;
+      localStorage.removeItem('uni_token');
+      document.getElementById('auth-section').classList.remove('hidden');
+      document.getElementById('main-section').classList.add('hidden');
+    }
+
+    async function showMain() {
+      document.getElementById('auth-section').classList.add('hidden');
+      document.getElementById('main-section').classList.remove('hidden');
+      
+      // Load user info
+      const meRes = await api('/api/admin/me');
+      if (!meRes.ok) return logout();
+      const me = await meRes.json();
+      document.getElementById('user-api-key').textContent = me.api_key;
+      document.getElementById('base-url').textContent = `${API}/v1`;
+
+      // Load models
+      const modelsRes = await api('/v1/models');
+      const models = await modelsRes.json();
+      document.getElementById('model-list').innerHTML = models.data.map(m => 
+        `<div class="model-tag">${m.id}</div>`
+      ).join('');
+
+      // Load platforms
+      const platRes = await api('/api/credentials/platforms');
+      platforms = await platRes.json();
+      const select = document.getElementById('platform-select');
+      select.innerHTML = '<option value="">选择平台...</option>';
+      for (const [key, val] of Object.entries(platforms)) {
+        select.innerHTML += `<option value="${key}">${val.name}</option>`;
+      }
+
+      loadCredentials();
+    }
+
+    async function loadCredentials() {
+      const res = await api('/api/credentials');
+      const creds = await res.json();
+      const list = document.getElementById('cred-list');
+      const noCreds = document.getElementById('no-creds');
+      
+      if (creds.length === 0) {
+        list.innerHTML = '';
+        noCreds.classList.remove('hidden');
+        // Auto switch to add tab if no credentials
+        switchTabByName('add');
+        return;
+      }
+      noCreds.classList.add('hidden');
+      list.innerHTML = creds.map(c => `
+        <li class="cred-item">
+          <div>
+            <span class="platform">${platforms[c.platform]?.name || c.platform}</span>
+            <span style="color:#94a3b8;margin-left:8px;">${c.label || ''}</span>
+            ${c.last_error ? `<br><span style="color:#f87171;font-size:12px;">${c.last_error}</span>` : ''}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="status status-${c.status}">${c.status}</span>
+            <button class="btn-danger btn-sm" onclick="deleteCred(${c.id})">删除</button>
+          </div>
+        </li>
+      `).join('');
+    }
+
+    function renderFields() {
+      const platform = document.getElementById('platform-select').value;
+      const container = document.getElementById('cred-fields');
+      if (!platform || !platforms[platform]) { container.innerHTML = ''; return; }
+      
+      const plat = platforms[platform];
+      if (plat.note) {
+        container.innerHTML = `
+          <div style="margin-bottom:12px;">
+            <p class="info-text" style="color:#fbbf24;">通过 Google OAuth 登录添加 Gemini 凭证</p>
+            <select id="gemini-mode" style="margin-bottom:12px;">
+              <option value="geminicli">GeminiCLI 模式</option>
+              <option value="antigravity">Antigravity 模式</option>
+            </select>
+            <button class="btn-primary" onclick="startGeminiOAuth()" style="width:100%;margin-bottom:12px;">1. 获取认证链接</button>
+            <div id="gemini-auth-url" class="hidden" style="margin-bottom:12px;">
+              <p class="info-text">点击下方链接完成 Google 授权，然后复制浏览器地址栏的回调 URL 粘贴到下面：</p>
+              <a id="gemini-link" href="#" target="_blank" style="color:#60a5fa;word-break:break-all;"></a>
+            </div>
+            <input type="text" id="gemini-callback-url" placeholder="粘贴回调 URL (http://localhost:11451/?state=...&code=...)" class="hidden">
+            <button class="btn-primary hidden" id="gemini-complete-btn" onclick="completeGeminiOAuth()" style="width:100%;background:#10b981;">2. 完成认证</button>
+            <div id="gemini-result" class="hidden"></div>
+          </div>`;
+        return;
+      }
+      container.innerHTML = plat.fields.map(f => {
+        if (f.type === 'textarea') {
+          return `<textarea id="field-${f.key}" placeholder="${f.label}"></textarea>`;
+        }
+        return `<input type="${f.type}" id="field-${f.key}" placeholder="${f.label}">`;
+      }).join('');
+    }
+
+    async function addCredential() {
+      const platform = document.getElementById('platform-select').value;
+      if (!platform) return showError('add-error', '请选择平台');
+      
+      const credential_data = {};
+      for (const f of platforms[platform].fields) {
+        credential_data[f.key] = document.getElementById(`field-${f.key}`).value;
+      }
+      const label = document.getElementById('cred-label').value;
+
+      const res = await api('/api/credentials', { 
+        method: 'POST', 
+        body: JSON.stringify({ platform, label, credential_data }) 
+      });
+      const data = await res.json();
+      if (!res.ok) return showError('add-error', data.error);
+      
+      document.getElementById('add-success').textContent = '添加成功！';
+      document.getElementById('add-success').classList.remove('hidden');
+      document.getElementById('add-error').classList.add('hidden');
+      setTimeout(() => document.getElementById('add-success').classList.add('hidden'), 3000);
+      loadCredentials();
+    }
+
+    async function deleteCred(id) {
+      if (!confirm('确定删除此凭证？')) return;
+      await api(`/api/credentials/${id}`, { method: 'DELETE' });
+      loadCredentials();
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('[id^="tab-"]').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${name}`).classList.remove('hidden');
+      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+      event.target.classList.add('active');
+    }
+
+    function switchTabByName(name) {
+      document.querySelectorAll('[id^="tab-"]').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${name}`).classList.remove('hidden');
+      document.querySelectorAll('.tab').forEach((el, i) => {
+        el.classList.remove('active');
+        if ((name === 'dashboard' && i === 0) || (name === 'credentials' && i === 1) || (name === 'add' && i === 2)) {
+          el.classList.add('active');
+        }
+      });
+    }
+
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    // Gemini OAuth flow
+    async function startGeminiOAuth() {
+      const mode = document.getElementById('gemini-mode').value;
+      const res = await api('/api/gemini/start', { method: 'POST', body: JSON.stringify({ mode }) });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || '获取认证链接失败');
+      
+      const link = document.getElementById('gemini-link');
+      link.href = data.auth_url;
+      link.textContent = '点击这里打开 Google 授权页面';
+      document.getElementById('gemini-auth-url').classList.remove('hidden');
+      document.getElementById('gemini-callback-url').classList.remove('hidden');
+      document.getElementById('gemini-complete-btn').classList.remove('hidden');
+    }
+
+    async function completeGeminiOAuth() {
+      const callback_url = document.getElementById('gemini-callback-url').value.trim();
+      if (!callback_url) return alert('请粘贴回调 URL');
+      const mode = document.getElementById('gemini-mode').value;
+      
+      const res = await api('/api/gemini/callback-url', { method: 'POST', body: JSON.stringify({ callback_url, mode }) });
+      const data = await res.json();
+      const resultEl = document.getElementById('gemini-result');
+      resultEl.classList.remove('hidden');
+      
+      if (res.ok) {
+        resultEl.innerHTML = `<p class="success">✅ ${data.message}</p>`;
+        loadCredentials();
+      } else {
+        resultEl.innerHTML = `<p class="error">❌ ${data.error || data.detail || '认证失败'}</p>`;
+      }
+    }
+
+    // Init
+    if (token) showMain();
+  </script>
+</body>
+</html>

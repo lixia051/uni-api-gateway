@@ -1,0 +1,19 @@
+{
+  "name": "uni-api-gateway",
+  "version": "1.0.0",
+  "description": "Unified API gateway for DeepSeek, Kimi, GLM, Gemini",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.0.0",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "uuid": "^9.0.0",
+    "bcryptjs": "^2.4.3",
+    "node-fetch": "^3.3.2"
+  }
+}
