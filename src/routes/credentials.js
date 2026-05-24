@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import fetch from 'node-fetch';
 import { readFileSync, writeFileSync, appendFileSync } from 'fs';
+import { execFileSync } from 'child_process';
 
 // Backend endpoints (from environment variables)
 const BACKENDS = {
@@ -163,6 +164,7 @@ async function bindCredentialToBackend(db, userId, platform, credData) {
       throw new Error('无效的 Refresh Token');
     }
     const accountId = kimiAddAccountAndBind(backendKey, token, name);
+    execFileSync('docker', ['restart', 'kimi2api'], { timeout: 15000 });
     return { account_id: accountId, backend_key: backendKey };
 
   } else if (platform === 'glm') {
@@ -171,6 +173,7 @@ async function bindCredentialToBackend(db, userId, platform, credData) {
       throw new Error('无效的 Token');
     }
     glmAddTokenAndBind(backendKey, token);
+    execFileSync('docker', ['restart', 'zai2api'], { timeout: 15000 });
     return { backend_key: backendKey };
 
   } else if (platform === 'deepseek') {
@@ -181,7 +184,10 @@ async function bindCredentialToBackend(db, userId, platform, credData) {
     });
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.error?.message || '注册失败');
-    return { backend_key: backendKey };
+    const dsKey = data.api_key || data.key || backendKey;
+    db.prepare('INSERT OR REPLACE INTO backend_keys (user_id, platform, backend_key) VALUES (?, ?, ?)')
+      .run(userId, 'deepseek', dsKey);
+    return { backend_key: dsKey };
   }
 
   return { backend_key: backendKey };
